@@ -48,7 +48,6 @@ export default function DashboardClient({
     type: "success" | "error";
     message: string;
   } | null>(null);
-
   useEffect(() => {
     if (!confirmDeleteUser) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -57,7 +56,36 @@ export default function DashboardClient({
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    function renderUserAction(user: SafeUser) {
+    const isCurrent = user.id === currentUser.id;
+    if (isCurrent) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+          <span>Active account</span>
+        </span>
+      );
+    }
+
+    const isDeleting = deletingUserId === user.id;
+    return (
+      <button
+        type="button"
+        disabled={Boolean(deletingUserId) || isLoggingOut}
+        onClick={() => setConfirmDeleteUser(user)}
+        className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isDeleting ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <Trash2 className="w-3.5 h-3.5" />
+        )}
+        <span>Delete</span>
+      </button>
+    );
+  }
+
+  return () => window.removeEventListener("keydown", onKeyDown);
   }, [confirmDeleteUser, deletingUserId]);
 
   async function handleLogout() {
@@ -126,6 +154,15 @@ export default function DashboardClient({
   async function handleConfirmDelete() {
     if (!confirmDeleteUser || deletingUserId) return;
     const target = confirmDeleteUser;
+    if (target.id === currentUser.id) {
+      setConfirmDeleteUser(null);
+      setFeedback({
+        type: "error",
+        message: "You cannot delete the account you are currently logged in with.",
+      });
+      return;
+    }
+
     setDeletingUserId(target.id);
     setFeedback(null);
 
@@ -135,7 +172,6 @@ export default function DashboardClient({
       });
       const data = (await response.json().catch(() => null)) as {
         deleted?: boolean;
-        deletedSelf?: boolean;
         error?: string;
       } | null;
 
@@ -158,12 +194,6 @@ export default function DashboardClient({
         return;
       }
 
-      if (data?.deletedSelf) {
-        router.push("/?notice=account-deleted");
-        router.refresh();
-        return;
-      }
-
       setUsers((prev) => prev.filter((item) => item.id !== target.id));
       setFeedback({
         type: "success",
@@ -171,6 +201,7 @@ export default function DashboardClient({
       });
       setConfirmDeleteUser(null);
       setDeletingUserId(null);
+      router.refresh();
     } catch {
       setFeedback({
         type: "error",
@@ -178,6 +209,35 @@ export default function DashboardClient({
       });
       setDeletingUserId(null);
     }
+  }
+
+  function renderUserAction(user: SafeUser) {
+    const isCurrent = user.id === currentUser.id;
+    if (isCurrent) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+          <span>Active account</span>
+        </span>
+      );
+    }
+
+    const isDeleting = deletingUserId === user.id;
+    return (
+      <button
+        type="button"
+        disabled={Boolean(deletingUserId) || isLoggingOut}
+        onClick={() => setConfirmDeleteUser(user)}
+        className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isDeleting ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <Trash2 className="w-3.5 h-3.5" />
+        )}
+        <span>Delete</span>
+      </button>
+    );
   }
 
   return (
@@ -370,7 +430,36 @@ export default function DashboardClient({
                       const isCurrent = user.id === currentUser.id;
                       const isDeleting = deletingUserId === user.id;
 
-                      return (
+                      function renderUserAction(user: SafeUser) {
+    const isCurrent = user.id === currentUser.id;
+    if (isCurrent) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+          <span>Active account</span>
+        </span>
+      );
+    }
+
+    const isDeleting = deletingUserId === user.id;
+    return (
+      <button
+        type="button"
+        disabled={Boolean(deletingUserId) || isLoggingOut}
+        onClick={() => setConfirmDeleteUser(user)}
+        className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isDeleting ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <Trash2 className="w-3.5 h-3.5" />
+        )}
+        <span>Delete</span>
+      </button>
+    );
+  }
+
+  return (
                         <tr
                           key={user.id}
                           className="hover:bg-slate-50/80 transition-colors"
@@ -394,19 +483,26 @@ export default function DashboardClient({
                             {formatDate(user.createdAt)}
                           </td>
                           <td className="py-4 px-6 text-right">
-                            <button
-                              type="button"
-                              disabled={Boolean(deletingUserId) || isLoggingOut}
-                              onClick={() => setConfirmDeleteUser(user)}
-                              className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {isDeleting ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="w-3.5 h-3.5" />
-                              )}
-                              <span>Delete</span>
-                            </button>
+                            {isCurrent ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+                                <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+                                <span>Active account</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={Boolean(deletingUserId) || isLoggingOut}
+                                onClick={() => setConfirmDeleteUser(user)}
+                                className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isDeleting ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -419,7 +515,36 @@ export default function DashboardClient({
               <div className="md:hidden divide-y divide-slate-100">
                 {users.map((user) => {
                   const isCurrent = user.id === currentUser.id;
-                  return (
+                  function renderUserAction(user: SafeUser) {
+    const isCurrent = user.id === currentUser.id;
+    if (isCurrent) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+          <span>Active account</span>
+        </span>
+      );
+    }
+
+    const isDeleting = deletingUserId === user.id;
+    return (
+      <button
+        type="button"
+        disabled={Boolean(deletingUserId) || isLoggingOut}
+        onClick={() => setConfirmDeleteUser(user)}
+        className="h-8 px-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isDeleting ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <Trash2 className="w-3.5 h-3.5" />
+        )}
+        <span>Delete</span>
+      </button>
+    );
+  }
+
+  return (
                     <div key={user.id} className="p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -444,15 +569,22 @@ export default function DashboardClient({
                           <Calendar className="w-3.5 h-3.5 text-[#64748b]" />
                           <span>{formatDate(user.createdAt)}</span>
                         </div>
-                        <button
-                          type="button"
-                          disabled={Boolean(deletingUserId) || isLoggingOut}
-                          onClick={() => setConfirmDeleteUser(user)}
-                          className="h-8 px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete</span>
-                        </button>
+                        {isCurrent ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[12px] font-medium text-[#64748b]">
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#5b2ee5]" />
+                            <span>Active account</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={Boolean(deletingUserId) || isLoggingOut}
+                            onClick={() => setConfirmDeleteUser(user)}
+                            className="h-8 px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[12.5px] font-semibold text-red-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -519,9 +651,8 @@ export default function DashboardClient({
                 ?
               </p>
               <p className="text-[#475569]">
-                {confirmDeleteUser.id === currentUser.id
-                  ? "Warning: This is your currently signed-in account. Deleting it will immediately end your session and redirect you to the login page."
-                  : "All active sessions for this user will be invalidated and they will no longer be able to sign in."}
+                All active sessions for this user will be invalidated and they will no
+                longer be able to sign in. Your current session will remain active.
               </p>
             </div>
 

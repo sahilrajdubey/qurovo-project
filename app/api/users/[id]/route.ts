@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  clearSessionCookie,
-  getSessionUser,
-  invalidateUserSessions,
-} from "@/lib/auth";
+import { getSessionContext, invalidateUserSessions } from "@/lib/auth";
 import { deleteUserById } from "@/lib/users";
 import { deleteUserSchema } from "@/lib/validation";
 
@@ -13,8 +9,8 @@ interface RouteContext {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    const currentUser = await getSessionUser();
-    if (!currentUser) {
+    const session = await getSessionContext();
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
@@ -22,6 +18,14 @@ export async function DELETE(_request: Request, context: RouteContext) {
     const parsed = deleteUserSchema.safeParse({ id });
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid user ID." }, { status: 400 });
+    }
+
+    // Protect the currently authenticated user's account from self-deletion.
+    if (parsed.data.id === session.user.id) {
+      return NextResponse.json(
+        { error: "You cannot delete the account you are currently logged in with." },
+        { status: 403 },
+      );
     }
 
     const result = await deleteUserById(parsed.data.id);
@@ -32,16 +36,12 @@ export async function DELETE(_request: Request, context: RouteContext) {
       );
     }
 
-    await invalidateUserSessions(parsed.data.id);
-    const deletedSelf = parsed.data.id === currentUser.id;
-    if (deletedSelf) {
-      await clearSessionCookie();
-    }
+    // Invalidate only the deleted user's sessions while preserving the caller's session.
+    await invalidateUserSessions(parsed.data.id, session.sessionId);
 
     return NextResponse.json(
       {
         deleted: true,
-        deletedSelf,
         user: result.user,
       },
       { status: 200 },

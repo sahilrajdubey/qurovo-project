@@ -187,17 +187,28 @@ export async function invalidateSessionByToken(token: string): Promise<void> {
   }));
 }
 
-export async function invalidateUserSessions(userId: string): Promise<void> {
+export async function invalidateUserSessions(
+  targetUserId: string,
+  preserveSessionId?: string,
+): Promise<void> {
   const now = Date.now();
   await sessionsStore.update((sessions) => ({
-    data: sessions.filter(
-      (session) => session.userId !== userId && Date.parse(session.expiresAt) > now,
-    ),
+    data: sessions.filter((session) => {
+      if (preserveSessionId && session.id === preserveSessionId) {
+        return Date.parse(session.expiresAt) > now;
+      }
+      return session.userId !== targetUserId && Date.parse(session.expiresAt) > now;
+    }),
     result: undefined,
   }));
 }
 
-export async function getSessionUser(): Promise<SafeUser | null> {
+export interface SessionContext {
+  user: SafeUser;
+  sessionId: string;
+}
+
+export async function getSessionContext(): Promise<SessionContext | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) {
@@ -227,5 +238,10 @@ export async function getSessionUser(): Promise<SafeUser | null> {
     return null;
   }
 
-  return user;
+  return { user, sessionId: activeSession.id };
+}
+
+export async function getSessionUser(): Promise<SafeUser | null> {
+  const context = await getSessionContext();
+  return context ? context.user : null;
 }

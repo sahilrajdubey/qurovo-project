@@ -14,6 +14,7 @@ export async function GET() {
     return NextResponse.json(
       {
         users,
+        currentUser,
         currentUserId: currentUser.id,
       },
       { status: 200 },
